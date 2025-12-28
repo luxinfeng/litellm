@@ -1325,3 +1325,53 @@ def test_inline_data_backward_compatibility_text_only():
     content = completion_request["messages"][0]["content"]
     assert isinstance(content, str), "Content should be a string for text-only messages (backward compatibility)"
     assert content == "Hello, how are you?"
+
+
+def test_inline_data_camelcase_format():
+    """Test transformation of Gemini inlineData (camelCase format) to OpenAI format"""
+    from litellm.google_genai.adapters.transformation import GoogleGenAIAdapter
+
+    adapter = GoogleGenAIAdapter()
+
+    # Test input with camelCase format (inlineData and mimeType)
+    model = "gpt-4-vision-preview"
+    contents = {
+        "role": "user",
+        "parts": [
+            {"text": "Describe this image"},
+            {
+                "inlineData": {
+                    "mimeType": "image/png",
+                    "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+                }
+            }
+        ]
+    }
+
+    # Transform to completion format
+    completion_request = adapter.translate_generate_content_to_completion(
+        model=model,
+        contents=contents
+    )
+
+    # Verify the transformation
+    assert completion_request["model"] == model
+    assert len(completion_request["messages"]) == 1
+    assert completion_request["messages"][0]["role"] == "user"
+
+    # Verify content is an array (multimodal format)
+    content = completion_request["messages"][0]["content"]
+    assert isinstance(content, list), "Content should be a list for multimodal messages"
+    assert len(content) == 2, "Should have 2 content parts (text + image)"
+
+    # Verify text part
+    text_part = content[0]
+    assert text_part["type"] == "text"
+    assert text_part["text"] == "Describe this image"
+
+    # Verify image part
+    image_part = content[1]
+    assert image_part["type"] == "image_url"
+    assert "image_url" in image_part
+    assert "url" in image_part["image_url"]
+    assert image_part["image_url"]["url"].startswith("data:image/png;base64,")

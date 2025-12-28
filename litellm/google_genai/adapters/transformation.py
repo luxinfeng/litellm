@@ -401,10 +401,11 @@ class GoogleGenAIAdapter:
                                     {"type": "text", "text": part["text"]},
                                 )
                             )
-                        elif "inline_data" in part:
-                            # Handle Base64 image data
-                            inline_data = part["inline_data"]
-                            mime_type = inline_data.get("mime_type", "image/jpeg")
+                        elif "inline_data" in part or "inlineData" in part:
+                            # Handle Base64 image data (support both snake_case and camelCase)
+                            inline_data = part.get("inline_data") or part.get("inlineData")
+                            # Support both mime_type and mimeType
+                            mime_type = inline_data.get("mime_type") or inline_data.get("mimeType", "image/jpeg")
                             data = inline_data.get("data", "")
                             content_parts.append(
                                 cast(
